@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screen Print Production Tracker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 12px; }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 1.25rem; margin: 4px 0 12px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab {
+      flex: 1; padding: 10px; border: 1px solid var(--border); background: var(--card);
+      color: var(--text); border-radius: 10px; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { background: var(--accent); color: #082f49; border-color: var(--accent); }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 1rem;
+    }
+    .value-box {
+      background: #082f49; border: 1px solid var(--accent); border-radius: 10px;
+      padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;
+      margin-top: 10px; font-size: 1.05rem; font-weight: 700;
+    }
+    .btn {
+      width: 100%; padding: 12px; border: 0; border-radius: 10px; font-size: 1rem;
+      font-weight: 700; cursor: pointer; margin-top: 10px;
+    }
+    .btn-primary { background: var(--ok); color: #052e16; }
+    .btn-secondary { background: #334155; color: var(--text); margin-top: 6px; }
+    .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .hidden { display: none; }
+    .summary-top { display: flex; gap: 10px; margin-bottom: 10px; }
+    .stat { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .stat small { color: var(--muted); display: block; }
+    .stat strong { font-size: 1.1rem; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🖨️ Screen Print Tracker</h1>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('entry', this)">Entry</button>
+    <button class="tab" onclick="showTab('customer', this)">Customer View</button>
+    <button class="tab" onclick="showTab('summary', this)">Monthly Summary</button>
+  </div>
+
+  <!-- ENTRY TAB -->
+  <section id="tab-entry" class="card">
+    <form id="entryForm">
+      <div class="grid">
+        <div>
+          <label>Date</label>
+          <input type="date" id="date" required />
+        </div>
+        <div>
+          <label>Customer Name</label>
+          <input type="text" id="customer" list="customerList" placeholder="e.g. Style One" required />
+          <datalist id="customerList"></datalist>
+        </div>
+        <div class="full">
+          <label>Product Name</label>
+          <input type="text" id="product" list="productList" placeholder="e.g. T-Shirt, Frock, Bag" required />
+          <datalist id="productList"></datalist>
+        </div>
+        <div>
+          <label>Quantity (Pcs)</label>
+          <input type="number" id="qty" min="1" step="1" inputmode="numeric" required />
+        </div>
+        <div>
+          <label>Rate (1 Pc - Rs.)</label>
+          <input type="number" id="rate" min="0" step="0.01" inputmode="decimal" required />
+        </div>
+      </div>
+
+      <div class="value-box">
+        <span>Value (Rs.)</span>
+        <span id="liveValue">0.00</span>
+      </div>
+
+      <button class="btn btn-primary" type="submit">+ Save Entry</button>
+    </form>
+  </section>
+
+  <!-- CUSTOMER VIEW TAB -->
+  <section id="tab-customer" class="card hidden">
+    <div class="grid" style="margin-bottom: 10px;">
+      <div>
+        <label>Month</label>
+        <input type="month" id="custMonth" onchange="renderCustomerView()" />
+      </div>
+      <div>
+        <label>Customer</label>
+        <select id="custSelect" onchange="renderCustomerView()"></select>
+      </div>
+    </div>
+
+    <div class="summary-top">
+      <div class="stat"><small>Total Pcs</small><strong id="custTotalPcs">0</strong></div>
+      <div class="stat"><small>Total Value (Rs.)</small><strong id="custTotalVal">0.00</strong></div>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Product</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Value</th><th></th></tr>
+        </thead>
+        <tbody id="custRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- MONTHLY SUMMARY TAB -->
+  <section id="tab-summary" class="card hidden">
+    <div style="margin-bottom: 10px;">
+      <label>Month</label>
+      <input type="month" id="sumMonth" onchange="renderSummary()" />
+    </div>
+
+    <div class="summary-top">
+      <div class="stat"><small>All Customers Pcs</small><strong id="sumTotalPcs">0</strong></div>
+      <div class="stat"><small>All Customers Value</small><strong id="sumTotalVal">0.00</strong></div>
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>Customer</th><th class="num">Pcs</th><th class="num">Value (Rs.)</th></tr>
+        </thead>
+        <tbody id="sumRows"></tbody>
+      </table>
+    </div>
+
+    <button class="btn btn-secondary" onclick="exportCSV()">Download Month CSV (Excel)</button>
+  </section>
+</div>
+
+<script>
+  const STORAGE_KEY = 'screen_print_entries_v1';
+  const $ = (id) => document.getElementById(id);
+
+  function loadEntries() {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  }
+  function saveEntries(data) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  function showTab(name, btn) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    ['entry', 'customer', 'summary'].forEach(t => {
+      $('tab-' + t).classList.toggle('hidden', t !== name);
+    });
+    refreshLists();
+    renderCustomerView();
+    renderSummary();
+  }
+
+  function updateLiveValue() {
+    const q = parseFloat($('qty').value) || 0;
+    const r = parseFloat($('rate').value) || 0;
+    $('liveValue').textContent = (q * r).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  $('qty').addEventListener('input', updateLiveValue);
+  $('rate').addEventListener('input', updateLiveValue);
+
+  $('entryForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const date = $('date').value;
+    const customer = $('customer').value.trim();
+    const product = $('product').value.trim();
+    const qty = parseInt($('qty').value, 10);
+    const rate = parseFloat($('rate').value);
+    if (!date || !customer || !product || !qty || isNaN(rate)) return;
+
+    const entries = loadEntries();
+    entries.push({
+      id: Date.now(),
+      date,
+      customer,
+      product,
+      qty,
+      rate,
+      value: +(qty * rate).toFixed(2)
+    });
+    saveEntries(entries);
+
+    $('product').value = '';
+    $('qty').value = '';
+    $('rate').value = '';
+    updateLiveValue();
+    refreshLists();
+    alert('Save වුණා!');
+  });
+
+  function refreshLists() {
+    const entries = loadEntries();
+    const names = [...new Set(entries.map(x => x.customer).filter(Boolean))].sort();
+    $('customerList').innerHTML = names.map(n => `<option value="${n}">`).join('');
+
+    const products = [...new Set(entries.map(x => x.product).filter(Boolean))].sort();
+    $('productList').innerHTML = products.map(p => `<option value="${p}">`).join('');
+
+    const prev = $('custSelect').value;
+    $('custSelect').innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+    if (names.includes(prev)) $('custSelect').value = prev;
+  }
+
+  function renderCustomerView() {
+    const month = $('custMonth').value;
+    const cust = $('custSelect').value;
+    const rows = loadEntries().filter(x => x.date.startsWith(month) && x.customer === cust);
+
+    let pcs = 0, val = 0;
+    $('custRows').innerHTML = rows.map(r => {
+      pcs += r.qty;
+      val += r.value;
+      const prod = r.product || '-';
+      return `<tr>
+        <td>${r.date.slice(5)}</td>
+        <td>${prod}</td>
+        <td class="num">${r.qty}</td>
+        <td class="num">${r.rate.toFixed(2)}</td>
+        <td class="num">${r.value.toFixed(2)}</td>
+        <td><button class="btn-danger" onclick="deleteEntry(${r.id})">X</button></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="6" style="color:#94a3b8;">Data නැහැ</td></tr>';
+
+    $('custTotalPcs').textContent = pcs;
+    $('custTotalVal').textContent = val.toLocaleString('en-US', { minimumFractionDigits: 2 });
+  }
+
+  function renderSummary() {
+    const month = $('sumMonth').value;
+    const rows = loadEntries().filter(x => x.date.startsWith(month));
+    const map = {};
+    let totalPcs = 0, totalVal = 0;
+
+    rows.forEach(r => {
+      if (!map[r.customer]) map[r.customer] = { pcs: 0, val: 0 };
+      map[r.customer].pcs += r.qty;
+      map[r.customer].val += r.value;
+      totalPcs += r.qty;
+      totalVal += r.value;
+    });
+
+    const list = Object.entries(map).sort((a, b) => b[1].val - a[1].val);
+    $('sumRows').innerHTML = list.map(([name, d]) => `
+      <tr>
+        <td>${name}</td>
+        <td class="num">${d.pcs}</td>
+        <td class="num">${d.val.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+      </tr>
+    `).join('') || '<tr><td colspan="3" style="color:#94a3b8;">Data නැහැ</td></tr>';
+
+    $('sumTotalPcs').textContent = totalPcs;
+    $('sumTotalVal').textContent = totalVal.toLocaleString('en-US', { minimumFractionDigits: 2 });
+  }
+
+  function deleteEntry(id) {
+    if (!confirm('මේ entry එක delete කරන්නද?')) return;
+    saveEntries(loadEntries().filter(x => x.id !== id));
+    renderCustomerView();
+    renderSummary();
+  }
+
+  function exportCSV() {
+    const month = $('sumMonth').value;
+    const rows = loadEntries().filter(x => x.date.startsWith(month));
+    const lines = ['Date,Customer,Product,Quantity,Rate,Value'];
+    rows.forEach(r => {
+      const cust = `"${String(r.customer || '').replace(/"/g,'""')}"`;
+      const prod = `"${String(r.product || '').replace(/"/g,'""')}"`;
+      lines.push(`${r.date},${cust},${prod},${r.qty},${r.rate},${r.value}`);
+    });
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `screen-print-${month}.csv`;
+    a.click();
+  }
+
+  // Init today & current month
+  const now = new Date();
+  const yyyyMmDd = now.toISOString().slice(0, 10);
+  const yyyyMm = now.toISOString().slice(0, 7);
+  $('date').value = yyyyMmDd;
+  $('custMonth').value = yyyyMm;
+  $('sumMonth').value = yyyyMm;
+  refreshLists();
+  renderCustomerView();
+  renderSummary();
+</script>
+</body>
+</html>
